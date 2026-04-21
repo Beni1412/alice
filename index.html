@@ -161,7 +161,10 @@
         <div id="pcard">
           <img id="pimg" src="alice2.jpeg" alt="Alice" />
           <div id="pname">Alice</div>
-          <div id="pmsg">Habedeee!!! 🎉<br />Semoga hari mu menyenangkan~</div>
+          <div id="pmsg">
+            Habedeee!!! 🎉<br />Selamat berkepla 2~~~ <br />semoga yang
+            diinginkan tercapai
+          </div>
           <button id="pclose">tutup</button>
         </div>
       </div>
@@ -251,7 +254,7 @@
         return `rgb(${lerp(s0[1][0], s1[1][0], r2)},${lerp(s0[1][1], s1[1][1], r2)},${lerp(s0[1][2], s1[1][2], r2)})`;
       }
 
-      const WORDS = ['Happy Birthday!', 'Alice !!!'];
+      const WORDS = ['Happy Birthday!', 'Aliceee !!!'];
       function resize() {
         W = cvs.width = stage.offsetWidth;
         H = cvs.height = stage.offsetHeight;
@@ -285,34 +288,30 @@
       function drawMoon() {
         const mx = 62,
           my = 62,
-          mr = 34;
-        const grd = ctx.createRadialGradient(
+          mr = 30;
+        const glow = ctx.createRadialGradient(
           mx,
           my,
-          mr * 0.4,
+          mr * 0.5,
           mx,
           my,
-          mr * 2.2,
+          mr * 2.4,
         );
-        grd.addColorStop(0, 'rgba(255,235,120,0.15)');
-        grd.addColorStop(1, 'rgba(255,200,60,0)');
+        glow.addColorStop(0, 'rgba(255,235,120,0.18)');
+        glow.addColorStop(0.5, 'rgba(255,210,70,0.06)');
+        glow.addColorStop(1, 'rgba(255,200,60,0)');
         ctx.beginPath();
-        ctx.arc(mx, my, mr * 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = grd;
+        ctx.arc(mx, my, mr * 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = glow;
         ctx.fill();
-        ctx.save();
+        const moonGrd = ctx.createRadialGradient(mx - 8, my - 8, 3, mx, my, mr);
+        moonGrd.addColorStop(0, '#fffbe0');
+        moonGrd.addColorStop(0.5, '#fde878');
+        moonGrd.addColorStop(1, '#e8c840');
         ctx.beginPath();
         ctx.arc(mx, my, mr, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.beginPath();
-        ctx.arc(mx, my, mr, 0, Math.PI * 2);
-        ctx.fillStyle = '#fde878';
+        ctx.fillStyle = moonGrd;
         ctx.fill();
-        ctx.beginPath();
-        ctx.arc(mx + mr * 0.48, my - mr * 0.05, mr * 0.88, 0, Math.PI * 2);
-        ctx.fillStyle = '#06080f';
-        ctx.fill();
-        ctx.restore();
       }
 
       function buildPositions() {
