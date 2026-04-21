@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Happy Birthday Alice!</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #06080f;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+      }
+      #stage {
+        width: 100vw;
+        height: 100vh;
+        max-width: 900px;
+        max-height: 620px;
+        background: #06080f;
+        border-radius: 16px;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #hint {
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        text-align: center;
+        color: #1a1f35;
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        pointer-events: none;
+        font-family: 'Quicksand', sans-serif;
+      }
+      #replay {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 0.5px solid rgba(255, 255, 255, 0.12);
+        color: #3a4060;
+        font-size: 11px;
+        padding: 5px 14px;
+        border-radius: 20px;
+        cursor: pointer;
+        display: none;
+        font-family: 'Quicksand', sans-serif;
+      }
+      #popup {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(2, 4, 12, 0.78);
+      }
+      #popup.show {
+        display: flex;
+        animation: fi 0.5s ease;
+      }
+      @keyframes fi {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      #pcard {
+        background: #0c1020;
+        border: 0.5px solid rgba(255, 255, 255, 0.07);
+        border-radius: 22px;
+        padding: 28px 32px 22px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        animation: pu 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        max-width: 280px;
+        width: 90%;
+      }
+      @keyframes pu {
+        from {
+          transform: scale(0.5) translateY(30px);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1) translateY(0);
+          opacity: 1;
+        }
+      }
+      #pimg {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2.5px solid rgba(255, 220, 100, 0.2);
+        background: #1a1530;
+      }
+      #pname {
+        font-size: 22px;
+        font-weight: 700;
+        font-family: 'Quicksand', sans-serif;
+        background: linear-gradient(
+          90deg,
+          #ffe060,
+          #ff9a3c,
+          #ff6eb0,
+          #b060ff,
+          #60b0ff
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      #pmsg {
+        font-size: 13px;
+        color: rgba(170, 185, 220, 0.6);
+        text-align: center;
+        line-height: 1.65;
+        font-family: 'Quicksand', sans-serif;
+      }
+      #pclose {
+        background: rgba(255, 255, 255, 0.04);
+        border: 0.5px solid rgba(255, 255, 255, 0.1);
+        color: rgba(140, 160, 210, 0.55);
+        font-size: 11px;
+        padding: 6px 18px;
+        border-radius: 20px;
+        cursor: pointer;
+        font-family: 'Quicksand', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div id="hint">tap to begin</div>
+      <button id="replay">↺ replay</button>
+      <div id="popup">
+        <div id="pcard">
+          <img id="pimg" src="alice2.jpeg" alt="Alice" />
+          <div id="pname">Alice</div>
+          <div id="pmsg">Habedeee!!! 🎉<br />Semoga hari mu menyenangkan~</div>
+          <button id="pclose">tutup</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      const stage = document.getElementById('stage');
+      const cvs = document.getElementById('c');
+      const ctx = cvs.getContext('2d');
+      const hint = document.getElementById('hint');
+      const replayBtn = document.getElementById('replay');
+      const popup = document.getElementById('popup');
+      document.getElementById('pclose').onclick = () =>
+        popup.classList.remove('show');
+
+      const START_TIME = 42; // 0:42
+      const END_TIME = 65; // 1:05
+
+      let W,
+        H,
+        raf,
+        phase = 'idle';
+      let rockets = [],
+        sparks = [],
+        letters = [],
+        balloonObjs = [],
+        stars = [];
+      let bgm = null,
+        bgmInterval = null;
+
+      function initBgm() {
+        if (!bgm) {
+          bgm = new Audio('bday2.mp3');
+          bgm.volume = 0.75;
+          bgm.loop = false;
+          // pantau posisi, kalau lewat 1:05 balik ke 0:42
+          bgmInterval = setInterval(() => {
+            if (bgm && bgm.currentTime >= END_TIME) {
+              bgm.currentTime = START_TIME;
+              bgm.play().catch(() => {});
+            }
+          }, 200);
+        }
+        bgm.currentTime = START_TIME;
+        bgm.play().catch(() => {});
+      }
+
+      function stopBgm() {
+        if (bgm) {
+          bgm.pause();
+          bgm.currentTime = START_TIME;
+        }
+        if (bgmInterval) {
+          clearInterval(bgmInterval);
+          bgmInterval = null;
+          bgm = null;
+        }
+      }
+
+      replayBtn.onclick = () => {
+        popup.classList.remove('show');
+        stopBgm();
+        initBgm();
+        init();
+      };
+
+      function colorForX(x) {
+        const t = Math.max(0, Math.min(1, x / W));
+        const stops = [
+          [0.0, [255, 228, 70]],
+          [0.2, [255, 155, 55]],
+          [0.42, [255, 95, 145]],
+          [0.64, [175, 75, 255]],
+          [0.82, [75, 145, 255]],
+          [1.0, [55, 215, 255]],
+        ];
+        let s0 = stops[0],
+          s1 = stops[stops.length - 1];
+        for (let i = 0; i < stops.length - 1; i++) {
+          if (t >= stops[i][0] && t <= stops[i + 1][0]) {
+            s0 = stops[i];
+            s1 = stops[i + 1];
+            break;
+          }
+        }
+        const r2 = s1[0] - s0[0] < 0.0001 ? 0 : (t - s0[0]) / (s1[0] - s0[0]);
+        const lerp = (a, b, r) => Math.round(a + (b - a) * r);
+        return `rgb(${lerp(s0[1][0], s1[1][0], r2)},${lerp(s0[1][1], s1[1][1], r2)},${lerp(s0[1][2], s1[1][2], r2)})`;
+      }
+
+      const WORDS = ['Happy Birthday!', 'Alice !!!'];
+      function resize() {
+        W = cvs.width = stage.offsetWidth;
+        H = cvs.height = stage.offsetHeight;
+      }
+
+      function makeStars() {
+        stars = [];
+        for (let i = 0; i < 200; i++) {
+          const type = i < 110 ? 'tiny' : i < 165 ? 'mid' : 'bright';
+          stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r:
+              type === 'tiny'
+                ? 0.4
+                : type === 'mid'
+                  ? 0.85
+                  : 1.3 + Math.random() * 0.7,
+            base: type === 'tiny' ? 0.12 : type === 'mid' ? 0.28 : 0.5,
+            amp: type === 'tiny' ? 0.07 : type === 'mid' ? 0.18 : 0.38,
+            tw: Math.random() * Math.PI * 2,
+            sp:
+              type === 'bright'
+                ? 0.04 + Math.random() * 0.05
+                : 0.013 + Math.random() * 0.02,
+            type,
+          });
+        }
+      }
+
+      function drawMoon() {
+        const mx = 62,
+          my = 62,
+          mr = 34;
+        const grd = ctx.createRadialGradient(
+          mx,
+          my,
+          mr * 0.4,
+          mx,
+          my,
+          mr * 2.2,
+        );
+        grd.addColorStop(0, 'rgba(255,235,120,0.15)');
+        grd.addColorStop(1, 'rgba(255,200,60,0)');
+        ctx.beginPath();
+        ctx.arc(mx, my, mr * 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = grd;
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde878';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mx + mr * 0.48, my - mr * 0.05, mr * 0.88, 0, Math.PI * 2);
+        ctx.fillStyle = '#06080f';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function buildPositions() {
+        ctx.font = "600 26px 'Quicksand',sans-serif";
+        const lineH = 52,
+          totalH = WORDS.length * lineH,
+          startY = H / 2 - totalH / 2 + 16;
+        const result = [];
+        WORDS.forEach((line, li) => {
+          const chars = line.split('');
+          let totalW = 0;
+          chars.forEach((ch) => {
+            totalW += ctx.measureText(ch).width + (ch === ' ' ? 8 : 4);
+          });
+          let cx = (W - totalW) / 2;
+          const y = startY + li * lineH;
+          chars.forEach((ch) => {
+            const cw = ctx.measureText(ch).width,
+              mx2 = cx + cw / 2;
+            if (ch !== ' ')
+              result.push({ ch, x: mx2, y, color: colorForX(mx2) });
+            cx += cw + (ch === ' ' ? 10 : 4);
+          });
+        });
+        return result;
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      stage.addEventListener('click', () => {
+        if (phase === 'idle') {
+          initBgm();
+          init();
+        }
+      });
+
+      function init() {
+        cancelAnimationFrame(raf);
+        resize();
+        makeStars();
+        hint.style.display = 'none';
+        replayBtn.style.display = 'none';
+        popup.classList.remove('show');
+        rockets = [];
+        sparks = [];
+        letters = [];
+        balloonObjs = [];
+        phase = 'shooting';
+        const positions = buildPositions();
+        const total = positions.length;
+        let appeared = 0;
+        shuffle([...positions]).forEach((pos, i) => {
+          setTimeout(
+            () => {
+              rockets.push({
+                x: pos.x,
+                y: H + 10,
+                tx: pos.x,
+                ty: pos.y,
+                color: pos.color,
+                pos,
+                state: 'flying',
+                burstT: 0,
+                circleR: 0,
+                circleAlpha: 0,
+                onAppear() {
+                  appeared++;
+                  if (appeared === total) {
+                    setTimeout(() => {
+                      phase = 'balloons';
+                      shuffle([...letters]).forEach((l, j) => {
+                        setTimeout(
+                          () => {
+                            balloonObjs.push({
+                              x: l.x,
+                              y: l.y - 34,
+                              vy: -1.6,
+                              acc: -0.022,
+                              color: l.color,
+                              alpha: 0,
+                              letter: l,
+                            });
+                            l.hasBalloon = true;
+                          },
+                          j * 110 + Math.random() * 50,
+                        );
+                      });
+                      setTimeout(
+                        () => {
+                          phase = 'done';
+                          replayBtn.style.display = 'block';
+                          popup.classList.add('show');
+                        },
+                        letters.length * 110 + 3600,
+                      );
+                    }, 3000);
+                  }
+                },
+              });
+            },
+            i * 200 + Math.random() * 60,
+          );
+        });
+        loop();
+      }
+
+      function addSparks(x, y, color) {
+        for (let i = 0; i < 20; i++) {
+          const a = ((Math.PI * 2) / 20) * i + (Math.random() - 0.5) * 0.3,
+            sp = 0.8 + Math.random() * 3.2;
+          sparks.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 1,
+            decay: 0.006 + Math.random() * 0.007,
+            color,
+            tail: [],
+            len: 10 + Math.floor(Math.random() * 10),
+            grav: 0.034,
+          });
+        }
+        for (let i = 0; i < 7; i++) {
+          const a = Math.random() * Math.PI * 2,
+            sp = 0.3 + Math.random() * 0.7;
+          sparks.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.6,
+            decay: 0.018,
+            color: 'rgba(255,240,180,0.9)',
+            tail: [],
+            len: 5,
+            grav: 0.02,
+          });
+        }
+      }
+
+      let lastT = 0;
+      function loop(ts = 0) {
+        const dt = Math.min(ts - lastT, 40);
+        lastT = ts;
+        ctx.fillStyle = 'rgba(6,8,15,0.25)';
+        ctx.fillRect(0, 0, W, H);
+        drawMoon();
+        stars.forEach((s) => {
+          s.tw += s.sp;
+          const alpha = Math.max(0, s.base + s.amp * Math.sin(s.tw));
+          ctx.globalAlpha = alpha;
+          if (s.type === 'bright') {
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            const sz = s.r * 2.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -sz);
+            ctx.quadraticCurveTo(s.r * 0.28, -s.r * 0.28, sz, 0);
+            ctx.quadraticCurveTo(s.r * 0.28, s.r * 0.28, 0, sz);
+            ctx.quadraticCurveTo(-s.r * 0.28, s.r * 0.28, -sz, 0);
+            ctx.quadraticCurveTo(-s.r * 0.28, -s.r * 0.28, 0, -sz);
+            ctx.fillStyle = '#fffde8';
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = s.type === 'mid' ? '#d8eeff' : '#ffffff';
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        });
+        sparks = sparks.filter((s) => s.life > 0);
+        sparks.forEach((s) => {
+          s.tail.push({ x: s.x, y: s.y });
+          if (s.tail.length > s.len) s.tail.shift();
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vy += s.grav || 0.05;
+          s.vx *= 0.97;
+          s.life -= s.decay;
+          if (s.tail.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(s.tail[0].x, s.tail[0].y);
+            s.tail.forEach((p) => ctx.lineTo(p.x, p.y));
+            ctx.strokeStyle = s.color;
+            ctx.globalAlpha = s.life * 0.85;
+            ctx.lineWidth = 1.2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        });
+        rockets = rockets.filter((r) => r.state !== 'done');
+        rockets.forEach((r) => {
+          if (r.state === 'flying') {
+            r.y += (r.ty - r.y) * 0.11;
+            if (Math.random() > 0.4)
+              sparks.push({
+                x: r.x,
+                y: r.y + 6,
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: 0.8 + Math.random() * 1.3,
+                life: 0.4,
+                decay: 0.04,
+                color: 'rgba(255,220,130,0.85)',
+                tail: [],
+                len: 6,
+                grav: 0.02,
+              });
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fill();
+            if (Math.abs(r.y - r.ty) < 3) {
+              r.state = 'bursting';
+              r.burstT = 0;
+              r.circleR = 0;
+              r.circleAlpha = 1;
+              addSparks(r.tx, r.ty, r.color);
+            }
+          } else if (r.state === 'bursting') {
+            r.burstT += dt;
+            r.circleR = Math.min(16, r.circleR + 1.2);
+            r.circleAlpha = Math.max(0, 1 - r.burstT / 500);
+            ctx.beginPath();
+            ctx.arc(r.tx, r.ty, r.circleR, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${r.circleAlpha})`;
+            ctx.fill();
+            if (r.burstT > 520) {
+              letters.push({
+                ch: r.pos.ch,
+                x: r.tx,
+                y: r.ty,
+                color: r.pos.color,
+                alpha: 0,
+                hasBalloon: false,
+              });
+              r.state = 'done';
+              r.onAppear && r.onAppear();
+            }
+          }
+        });
+        letters.forEach((l) => {
+          if (!l.hasBalloon) {
+            l.alpha = Math.min(1, l.alpha + 0.05);
+            ctx.globalAlpha = l.alpha;
+            ctx.font = "600 26px 'Quicksand',sans-serif";
+            ctx.fillStyle = l.color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(l.ch, l.x, l.y);
+            ctx.globalAlpha = 1;
+          }
+        });
+        balloonObjs.forEach((b) => {
+          b.alpha = Math.min(1, b.alpha + 0.05);
+          b.vy = Math.max(b.vy + b.acc, -3.0);
+          b.y += b.vy;
+          const lx = b.x,
+            ly = b.y + 72;
+          b.letter.y = ly;
+          b.letter.alpha = Math.max(0, (b.letter.alpha || 1) - 0.002);
+          if (b.letter.alpha > 0) {
+            ctx.globalAlpha = b.letter.alpha;
+            ctx.font = "600 26px 'Quicksand',sans-serif";
+            ctx.fillStyle = b.letter.color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.letter.ch, lx, ly);
+            ctx.globalAlpha = 1;
+          }
+          ctx.globalAlpha = b.alpha;
+          drawBalloon(lx, b.y, b.color, ly);
+          ctx.globalAlpha = 1;
+        });
+        raf = requestAnimationFrame(loop);
+      }
+
+      function drawBalloon(x, y, color, strEndY) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-4, 14);
+        ctx.quadraticCurveTo(0, 22, 4, 14);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 22, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = shade(color, -40);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(-5, -6, 4, 5, -0.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(x, y + 24);
+        ctx.lineTo(x, strEndY - 12);
+        ctx.strokeStyle = 'rgba(160,150,180,0.32)';
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+      }
+
+      function shade(c, amt) {
+        if (c.startsWith('rgb')) {
+          const m = c.match(/\d+/g);
+          return `rgb(${m.map((v) => Math.max(0, Math.min(255, +v + amt))).join(',')})`;
+        }
+        const r = parseInt(c.slice(1, 3), 16),
+          g = parseInt(c.slice(3, 5), 16),
+          b = parseInt(c.slice(5, 7), 16);
+        return (
+          '#' +
+          [r, g, b]
+            .map((v) =>
+              Math.max(0, Math.min(255, v + amt))
+                .toString(16)
+                .padStart(2, '0'),
+            )
+            .join('')
+        );
+      }
+
+      resize();
+      window.addEventListener('resize', () => {
+        resize();
+        makeStars();
+      });
+    </script>
+  </body>
+</html>
